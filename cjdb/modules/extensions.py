@@ -18,48 +18,48 @@ class ExtensionHandler:
     def get_extensions(self, extensions):
         for ext_name, content in extensions.items():
             url = content.get("url")
-            if url:
-                try:
-                    resp = requests.get(url, timeout=10)
-                except requests.exceptions.RequestException as e:
-                    logger.error(e)
-                    resp = None
+            if not url:
+                continue
+            try:
+                resp = requests.get(url, timeout=10)
+            except requests.exceptions.RequestException as e:
+                logger.error(e)
+                continue
 
-                if resp and resp.status_code == 200:
-                    try:
-                        ext_definition = json.loads(resp.text)
-                        self.full_definitions[ext_name] = ext_definition
-                    except ValueError as e:
-                        logger.error(
-                            "Extension url: %s did not provide a correct json"
-                            " schema: %s",
-                            url,
-                            e,
-                        )
-                        # raise
-                        # throw this exception or ignore it?
-                        return
-                    if "extraRootProperties" not in ext_definition:
-                        print(ext_definition.keys())
-                    else:
-                        for prop_name in ext_definition["extraRootProperties"]:
-                            self.extra_root_properties.append(prop_name)
+            if not resp or resp.status_code != 200:
+                logger.error(
+                    "Extension url: %s did not return a correct response", url
+                )
+                continue
 
-                    for obj_type, extra_attributes in ext_definition[
-                        "extraAttributes"
-                    ].items():
-                        if obj_type not in self.extra_attributes:
-                            self.extra_attributes[obj_type] = []
-                        for attr_name in extra_attributes:
-                            self.extra_attributes[obj_type].append(attr_name)
+            try:
+                ext_definition = json.loads(resp.text)
+            except ValueError as e:
+                logger.error(
+                    "Extension url: %s did not provide a correct json"
+                    " schema: %s",
+                    url,
+                    e,
+                )
+                continue
 
-                    for obj_type in ext_definition["extraCityObjects"]:
-                        self.extra_city_objects.append(obj_type)
-                else:
-                    msg = (
-                        f"""Extension url: {url} did not return a """
-                        """correct response"""
-                    )
-                    logger.error(msg)
-                    # raise Exception(msg)
-                    return
+            if not isinstance(ext_definition, dict):
+                logger.error(
+                    "Extension url: %s did not provide a json object schema", url
+                )
+                continue
+
+            self.full_definitions[ext_name] = ext_definition
+            for prop_name in ext_definition.get("extraRootProperties", []):
+                self.extra_root_properties.append(prop_name)
+
+            for obj_type, extra_attributes in ext_definition.get(
+                "extraAttributes", {}
+            ).items():
+                if obj_type not in self.extra_attributes:
+                    self.extra_attributes[obj_type] = []
+                for attr_name in extra_attributes:
+                    self.extra_attributes[obj_type].append(attr_name)
+
+            for obj_type in ext_definition.get("extraCityObjects", []):
+                self.extra_city_objects.append(obj_type)
