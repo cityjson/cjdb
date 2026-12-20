@@ -83,12 +83,15 @@ def get_city_object_types():
 
 
 def is_cityjson_object(json: dict[str, Any]) -> bool:
-    """Check if the json is a cityjson object"""
+    """Check if the json is a cityjson object.
+
+    The ``transform`` member is optional in CityJSON, so an uncompressed
+    CityJSON file without it is a valid CityJSON object.
+    """
     return bool(
-        "version" in json
-        and "transform" in json
-        and "type" in json
-        and json["type"] == "CityJSON"
+        isinstance(json, dict)
+        and "version" in json
+        and json.get("type") == "CityJSON"
     )
 
 
