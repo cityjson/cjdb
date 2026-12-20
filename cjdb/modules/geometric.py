@@ -1,4 +1,5 @@
 import copy
+import math
 from statistics import mean
 from typing import Any, cast
 
@@ -185,7 +186,7 @@ def is_surface_vertical(normal: np.ndarray) -> bool:
 
 
 def get_ground_surfaces(polygons: list[Polygon]) -> list[Polygon]:
-    ground_surfaces = {}
+    ground_surfaces = []
     for polygon in polygons:
         if not is_valid(polygon):
             logger.debug(
@@ -199,11 +200,15 @@ def get_ground_surfaces(polygons: list[Polygon]) -> list[Polygon]:
             continue
         else:
             z = mean([point[2] for point in polygon.exterior.coords])
-            ground_surfaces[z] = force_2d(polygon)
+            ground_surfaces.append((z, force_2d(polygon)))
     if len(ground_surfaces) == 0:
         return []
-    z_mean = mean(ground_surfaces.keys())
-    return [v for k, v in ground_surfaces.items() if k < z_mean]
+    min_z = min(z for z, _ in ground_surfaces)
+    return [
+        polygon
+        for z, polygon in ground_surfaces
+        if math.isclose(z, min_z, rel_tol=1e-9, abs_tol=1e-6)
+    ]
 
 
 def merge_into_a_multipolygon(
