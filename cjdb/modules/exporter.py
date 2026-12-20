@@ -241,7 +241,9 @@ def write_cjf(parent, children, data, relationships, bboxmin):
         j, vertices = add_child_to_cjf(j, pc[0], pc[1], vertices, bboxmin, data)
         # ls_parents_children.extend(new_pc)
         if pc[1] in relationships:
-            ls_parents_children.extend(relationships[pc[1]].children)
+            for grandchild in relationships[pc[1]]:
+                if grandchild is not None:
+                    ls_parents_children.append((pc[1], grandchild))
     j["vertices"] = vertices
     j = remove_duplicate_vertices(j)
     return json.dumps(j, separators=(",", ":"))
