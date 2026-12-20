@@ -61,24 +61,15 @@ def resolve(lod_level, vertices, inplace=True):
     else:
         resolvable = copy.deepcopy(lod_level)
 
-    for boundary in resolvable["boundaries"]:
-        for i, shell in enumerate(boundary):
-            if type(shell) is int:
-                continue
-            elif type(shell[0]) is list:
-                for j, ring in enumerate(shell):
-                    new_ring = []
-                    for vertex_id in ring:
-                        xyz = vertices[vertex_id]
-                        new_ring.append(xyz)
-                    shell[j] = new_ring
-            else:
-                new_shell = []
-                for vertex_id in shell:
-                    xyz = vertices[vertex_id]
-                    new_shell.append(xyz)
-                boundary[i] = new_shell
+    def dereference(node):
+        if isinstance(node, int):
+            return vertices[node]
+        if isinstance(node, list):
+            for index, child in enumerate(node):
+                node[index] = dereference(child)
+        return node
 
+    dereference(resolvable["boundaries"])
     return resolvable
 
 
