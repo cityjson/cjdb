@@ -24,7 +24,11 @@ def get_srid(crs):
 
 
 def transform_vertex(vertex, transform):
-    new_v = vertex.copy()
+    new_v = list(vertex)
+    if transform is None:
+        # CityJSON files without a "transform" member store uncompressed
+        # coordinates directly.
+        return new_v
     new_v[0] = (new_v[0] * transform["scale"][0]) + transform["translate"][0]
     new_v[1] = (new_v[1] * transform["scale"][1]) + transform["translate"][1]
     new_v[2] = (new_v[2] * transform["scale"][2]) + transform["translate"][2]
