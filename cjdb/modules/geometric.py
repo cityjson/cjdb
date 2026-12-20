@@ -1,4 +1,5 @@
 import copy
+from numbers import Real
 from statistics import mean
 from typing import Any, cast
 
@@ -156,7 +157,7 @@ def get_flattened_polygons_from_boundaries(
     if (
         isinstance(boundaries[0], list)
         and len(boundaries[0]) == 3
-        and all(isinstance(p, float) for p in boundaries[0])
+        and all(isinstance(p, Real) for p in boundaries[0])
     ):
         surface_points = []
         for point in boundaries:
