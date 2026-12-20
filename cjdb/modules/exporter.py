@@ -162,22 +162,12 @@ class Exporter:
         for members in self.data.values():
             if members["geometry"] is not None:
                 for g in members["geometry"]:
-                    if g["type"] == "Solid":
-                        for shell in g["boundaries"]:
-                            for surface in shell:
-                                for ring in surface:
-                                    for vertex in ring:
-                                        for i in range(3):
-                                            bboxmin[i] = min(bboxmin[i], vertex[i])
-                    elif g["type"] == "MultiSurface" or g["type"] == "CompositeSurface":
-                        for surface in g["boundaries"]:
-                            for ring in surface:
-                                for vertex in ring:
-                                    for i in range(3):
-                                        bboxmin[i] = min(bboxmin[i], vertex[i])
-                    else:
-                        # TODO: implement for MultiSolid
-                        logger.warning("GEOMETRY NOT SUPPORTED YET")
+                    boundaries = g.get("boundaries")
+                    if boundaries is None:
+                        continue
+                    for vertex in iter_boundary_vertices(boundaries):
+                        for i in range(3):
+                            bboxmin[i] = min(bboxmin[i], vertex[i])
         self.bboxmin = bboxmin
 
     def remove_duplicate_vertices(self, j):
@@ -304,37 +294,52 @@ def remove_duplicate_vertices(j):
     return j
 
 
+def is_coordinate(value):
+    """Return whether ``value`` is a resolved 3D coordinate [x, y, z]."""
+    return (
+        isinstance(value, (list, tuple))
+        and len(value) >= 3
+        and all(isinstance(component, (int, float)) for component in value[:3])
+    )
+
+
+def iter_boundary_vertices(boundaries):
+    """Yield every resolved [x, y, z] coordinate in nested geometry boundaries.
+
+    The same traversal works for all CityJSON geometry types (Solid,
+    MultiSurface, MultiSolid, CompositeSolid, MultiLineString, ...), because
+    they only differ in how deeply the coordinate leaves are nested.
+    """
+    if is_coordinate(boundaries):
+        yield boundaries
+    elif isinstance(boundaries, (list, tuple)):
+        for child in boundaries:
+            yield from iter_boundary_vertices(child)
+
+
 def reference_vertices_in_cjf(gs, imp_digits, translate, offset=0):
     vertices = []
     if gs is None:
         return (gs, vertices)
     gs2 = copy.deepcopy(gs)
     p = "%." + str(imp_digits) + "f"
+
+    def rewrite(boundaries):
+        nonlocal offset
+        if is_coordinate(boundaries):
+            vertex = boundaries
+            v = [0.0, 0.0, 0.0]
+            for r in range(3):
+                v[r] = int((p % (vertex[r] - translate[r])).replace(".", ""))
+            vertices.append(v)
+            vertex_index = offset
+            offset += 1
+            return vertex_index
+        if isinstance(boundaries, (list, tuple)):
+            return [rewrite(child) for child in boundaries]
+        return boundaries
+
     for h, g in enumerate(gs):
-        if g["type"] == "Solid":
-            for i, shell in enumerate(g["boundaries"]):
-                for j, surface in enumerate(shell):
-                    for k, ring in enumerate(surface):
-                        for l, vertex in enumerate(ring):
-                            gs2[h]["boundaries"][i][j][k][l] = offset
-                            offset += 1
-                            v = [0.0, 0.0, 0.0]
-                            for r in range(3):
-                                v[r] = int(
-                                    (p % (vertex[r] - translate[r])).replace(".", "")
-                                )
-                            vertices.append(v)
-        elif g["type"] == "MultiSurface" or g["type"] == "CompositeSurface":
-            for j, surface in enumerate(g["boundaries"]):
-                for k, ring in enumerate(surface):
-                    for l, vertex in enumerate(ring):
-                        gs2[h]["boundaries"][j][k][l] = offset
-                        offset += 1
-                        v = [0.0, 0.0, 0.0]
-                        for r in range(3):
-                            v[r] = int(
-                                (p % (vertex[r] - translate[r])).replace(".", "")
-                            )
-                        vertices.append(v)
-        # TODO: MultiSolid
+        if "boundaries" in g:
+            gs2[h]["boundaries"] = rewrite(g["boundaries"])
     return (gs2, vertices)
