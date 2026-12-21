@@ -77,9 +77,11 @@ class Exporter:
             )
             meta1 = cursor.fetchone()
         logger.info("Done")
+        if meta1 is None:
+            raise ValueError("Cannot export metadata: no imported file found")
         metadata: dict[str, Any] = {}
         metadata["type"] = "CityJSON"
-        metadata["version"] = meta1[1]
+        metadata["version"] = meta1["version"]
         metadata["CityObjects"] = {}
         metadata["vertices"] = []
         metadata["transform"] = {}
@@ -89,29 +91,22 @@ class Exporter:
             1.0 / pow(10, imp_digits),
             1.0 / pow(10, imp_digits),
         ]
-        metadata["metadata"] = {}
-        if "referenceSystem" in meta1:
-            # TODO: Fetch the referenceSystem from the SRID
-            # Can be quried from the DB with
-            # "ST_SRID(cjo.ground_geometry) as epsg".
-            # Will be tricky because the buildings with parts
-            # do not have a ground_geometry.
-            metadata["metadata"]["referenceSystem"] = meta1["metadata"][
-                "referenceSystem"
-            ]
-        else:
+        source_metadata = meta1["metadata"]
+        metadata["metadata"] = (
+            copy.deepcopy(source_metadata) if isinstance(source_metadata, dict) else {}
+        )
+        if not metadata["metadata"].get("referenceSystem"):
             metadata["metadata"]["referenceSystem"] = (
                 "https://www.opengis.net/def/crs/EPSG/0/" + str(meta1["srid"])
             )
 
-        # TODO: add geometry-template from all imported files or select only
-        #       the ones relevant?
-        #       We could iterate over the ids and fetch the ones having '+'
-        #       but that's tricky
-        #       Outputting an extension that is not used is not a huge issue
-        #       though
-        # TODO: add extra-properties? Tricky to know which ones to be honest,
-        #       maybe a flag?
+        if meta1["extensions"]:
+            metadata["extensions"] = copy.deepcopy(meta1["extensions"])
+        if meta1["geometry_templates"]:
+            metadata["geometry-templates"] = copy.deepcopy(meta1["geometry_templates"])
+        if meta1["extra_properties"]:
+            for key, value in meta1["extra_properties"].items():
+                metadata[key] = copy.deepcopy(value)
 
         # fetch in memory *all* we need, won't work for super large datasets
         metadata["transform"]["translate"] = self.bboxmin
